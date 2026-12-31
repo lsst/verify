@@ -23,6 +23,7 @@ import contextlib
 import io
 import os
 import unittest
+import unittest.mock
 
 import lsst.daf.butler
 from lsst.verify import extract_metricvalues
@@ -194,6 +195,35 @@ class ExtractMetricvaluesTest(unittest.TestCase):
         self.assertIn(expect, result)
         expect = "verify.another: 4.0 mas - 3.0 mas = 1.0 mas"
         self.assertIn(expect, result)
+
+    def test_print_diff_metrics_missing(self):
+        """Test that metrics that only one of the repos has are named."""
+        butler1 = lsst.daf.butler.Butler(self.repo1, collections="testrun")
+        butler2 = lsst.daf.butler.Butler(self.repo2, collections="testrun")
+        full = {id(butler): extract_metricvalues.load_value(butler)
+                for butler in (butler1, butler2)}
+
+        def print_without(incomplete, metric, **kwargs):
+            """Return the printed lines if one repo does not have a metric.
+            """
+            def load_value(butler, verbose=False):
+                return {key: value for key, value in full[id(butler)].items()
+                        if butler is not incomplete or key[1] != metric}
+
+            with (unittest.mock.patch.object(extract_metricvalues, "load_value", load_value),
+                  contextlib.redirect_stdout(io.StringIO()) as stdout):
+                extract_metricvalues.print_diff_metrics(butler1, butler2, **kwargs)
+            return stdout.getvalue().split("\n")
+
+        for number, butler in ((1, butler1), (2, butler2)):
+            with self.subTest(missing=number):
+                other = 3 - number
+                result = print_without(butler, "metricvalue_verify_other", verbose=True)
+                expect = f"Result {number} does not contain metric 'metricvalue_verify_other'"
+                self.assertEqual(result.count(expect), 2)
+                self.assertIn(f"metrics in butler{other} that were not found in butler{number}: 2", result)
+                self.assertIn(f"metrics in butler{number} that were not found in butler{other}: 0", result)
+                self.assertIn("verify.another: 4.0 mas - 3.0 mas = 1.0 mas", result)
 
 
 if __name__ == "__main__":
