@@ -396,10 +396,14 @@ class Measurement(JsonSerializationMixin):
         else:
             _blobs = None
 
-        # Resolve quantity, represent None values as np.nan
-        if value is None:
-            value = np.nan
-        _quantity = u.Quantity(value, u.Unit(unit))
+        # A measurement without a quantity is written without a unit. A value
+        # of None with a unit represents np.nan.
+        if value is None and unit is None:
+            _quantity = None
+        else:
+            if value is None:
+                value = np.nan
+            _quantity = u.Quantity(value, u.Unit(unit))
 
         instance = cls(metric, quantity=_quantity, blobs=_blobs)
         instance._id = identifier  # re-wire id from serialization
