@@ -902,8 +902,13 @@ class SpecificationSet(JsonSerializationMixin):
         # Filter by metric tags
         if metric_tags is not None:
             metric_tags = set(metric_tags)
+            # A metric without a definition has no tags.
             specs = [spec for spec_name, spec in spec_subset.items()
-                     if metric_tags <= metrics[spec.metric_name].tags]
+                     if spec.metric_name in metrics
+                     and metric_tags <= metrics[spec.metric_name].tags]
+
+            spec_subset = SpecificationSet(specifications=specs,
+                                           partials=all_partials)
 
         return spec_subset
 

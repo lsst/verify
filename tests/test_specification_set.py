@@ -27,6 +27,8 @@ from io import StringIO
 import astropy.units as u
 
 from lsst.verify.errors import SpecificationResolutionError
+from lsst.verify.metric import Metric
+from lsst.verify.metricset import MetricSet
 from lsst.verify.naming import Name
 from lsst.verify.specset import SpecificationSet, SpecificationPartial
 from lsst.verify.spec import ThresholdSpecification
@@ -486,6 +488,34 @@ class TestSpecificationSetMetadataSubset(unittest.TestCase):
         self.assertIn('validate_drp.AM1.design_HSC_r', subset)
         # Not in because PA1 metric
         self.assertNotIn('validate_drp.PA1.design_HSC_r', subset)
+
+    def test_metric_tags_subset(self):
+        """Subset by the tags of the metrics."""
+        am1 = Metric('validate_drp.AM1', 'AM1', u.marcsec,
+                     tags=['astrometry', 'LPM-17'])
+        pa1 = Metric('validate_drp.PA1', 'PA1', u.mmag,
+                     tags=['photometry', 'LPM-17'])
+        metrics = MetricSet([am1, pa1])
+
+        subset = self.spec_set.subset(metric_tags=['photometry'],
+                                      metrics=metrics)
+        self.assertEqual({str(name) for name in subset},
+                         {'validate_drp.PA1.design_r'})
+
+        # All of the given tags are required.
+        subset = self.spec_set.subset(metric_tags=['astrometry', 'LPM-17'],
+                                      metrics=metrics)
+        self.assertEqual(len(subset), 4)
+        self.assertNotIn('validate_drp.PA1.design_r', subset)
+        subset = self.spec_set.subset(metric_tags=['astrometry', 'photometry'],
+                                      metrics=metrics)
+        self.assertEqual(len(subset), 0)
+
+        # Specifications of a metric without a definition are not included.
+        subset = self.spec_set.subset(metric_tags=['LPM-17'],
+                                      metrics=MetricSet([pa1]))
+        self.assertEqual({str(name) for name in subset},
+                         {'validate_drp.PA1.design_r'})
 
 
 if __name__ == "__main__":
