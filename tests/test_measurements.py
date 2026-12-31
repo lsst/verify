@@ -197,6 +197,21 @@ class MeasurementTestCase(TestCase):
         measurement.quantity = 5 * u.mmag
         quantity_allclose(measurement.quantity, 5 * u.mmag)
 
+    def test_no_quantity_round_trip(self):
+        """Test (de)serialization of a measurement without a quantity."""
+        measurement = Measurement('validate_drp.PA1')
+
+        new_measurement = Measurement.deserialize(**measurement.json)
+        self.assertIsNone(new_measurement.quantity)
+        self.assertEqual(new_measurement.metric_name, measurement.metric_name)
+        self.assertEqual(new_measurement.identifier, measurement.identifier)
+        self.assertEqual(new_measurement.json, measurement.json)
+
+        new_measurement = yaml.safe_load(yaml.dump(measurement))
+        self.assertIsNone(new_measurement.quantity)
+        self.assertEqual(new_measurement.metric_name, measurement.metric_name)
+        self.assertEqual(new_measurement.identifier, measurement.identifier)
+
     def test_creation_with_extras(self):
         """Test creating a measurement with an extra."""
         measurement = Measurement(

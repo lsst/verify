@@ -106,7 +106,10 @@ def measurement_representer(dumper, measurement):
 def measurement_constructor(loader, node):
     state = loader.construct_mapping(node, deep=True)
 
-    quantity = u.Quantity(state["value"], u.Unit(state["unit"]))
+    if state["value"] is None:
+        quantity = None
+    else:
+        quantity = u.Quantity(state["value"], u.Unit(state["unit"]))
 
     instance = Measurement(
         state["metric"],

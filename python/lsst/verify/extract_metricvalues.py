@@ -109,21 +109,25 @@ def print_diff_metrics(butler1, butler2, data_id_keys=None, verbose=False):
     result2 = load_value(butler2)
 
     same = 0
-    failed = 0
+    missing1 = 0
+    missing2 = 0
     old_data_id = None
-    for key in sorted(result1):
+    for key in sorted(result1.keys() | result2.keys()):
         data_id, metric = key
         if old_data_id != data_id:
             print(f"\n{_data_id_label(data_id, data_id_keys)}")
             old_data_id = data_id
 
-        try:
-            value1 = result1[key]
-            value2 = result2[key]
-        except KeyError:
-            print(f"Result 2 does not contain metric '{metric}'")
-            failed += 1
+        if key not in result1:
+            print(f"Result 1 does not contain metric '{metric}'")
+            missing1 += 1
             continue
+        if key not in result2:
+            print(f"Result 2 does not contain metric '{metric}'")
+            missing2 += 1
+            continue
+        value1 = result1[key]
+        value2 = result2[key]
 
         delta = value2.quantity - value1.quantity
         if delta != 0 or verbose:
@@ -133,16 +137,17 @@ def print_diff_metrics(butler1, butler2, data_id_keys=None, verbose=False):
 
     print(f"Number of metrics that are the same in both runs: {same} / {len(result2)}")
 
-    if failed != 0:
+    if missing1 != 0 or missing2 != 0:
         keys1 = sorted(list(result1.keys()))
         keys2 = sorted(list(result2.keys()))
         print()
         print(f"butler1 metrics found: {len(result1)}")
         print(f"butler2 metrics found: {len(result2)}")
-        print(f"metrics in butler1 that were not found in butler2: {failed}")
+        print(f"metrics in butler1 that were not found in butler2: {missing2}")
+        print(f"metrics in butler2 that were not found in butler1: {missing1}")
         print("Check that the butler registry schemas are comparable, if most metrics are not being found.")
         print("Run with verbose mode (-v) for more info.")
-        if verbose:
+        if verbose and keys1 and keys2:
             print("Full DataCoordinates for the first key of each result, to compare schemas:")
             print(keys1[0][0])
             print(keys2[0][0])
